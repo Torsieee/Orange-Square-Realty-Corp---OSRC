@@ -13,6 +13,7 @@ import Team from './pages/Team.jsx'
 import Contact from './pages/Contact.jsx'
 import Proposal from './pages/Proposal.jsx'
 import Admin from './pages/Admin.jsx'
+import logoIcon from './assets/logo-icon.png'
 
 const nav = [
   ['home', 'Home'],
