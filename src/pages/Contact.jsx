@@ -10,15 +10,45 @@ export default function Contact() {
   const { content: c } = useContent()
   const k = c.contact
   const [form, setForm] = useState({ name: '', email: '', interest: 'House and lot', message: '' })
-  const [sent, setSent] = useState(false)
+  const [status, setStatus] = useState('')
   const set = (f) => (e) => setForm({ ...form, [f]: e.target.value })
 
-  const submit = (e) => {
+  // Email template: subject "Interested in <topic>", then the message, then the sender's name at the bottom.
+  const submit = async (e) => {
     e.preventDefault()
-    const subject = encodeURIComponent(`Inquiry from ${form.name}`)
-    const body = encodeURIComponent(`Name: ${form.name}\nEmail: ${form.email}\nInterested in: ${form.interest}\n\n${form.message}`)
-    window.location.href = `mailto:${k.email}?subject=${subject}&body=${body}`
-    setSent(true)
+    const subject = `Interested in ${form.interest}`
+    const message = form.message.trim() || 'I would like to know more.'
+    const mailBody = `${message}\n\nRegards,\n${form.name}\n${form.email}`
+    setStatus('sending')
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 10000) // give up after 10s
+    try {
+      // sends the inquiry to the service email through Web3Forms (reply-to is the visitor's email)
+      const res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          access_key: import.meta.env.VITE_WEB3FORMS_KEY,
+          subject,
+          from_name: form.name,
+          name: form.name,
+          email: form.email,
+          message,
+          botcheck: '',
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error('send failed')
+      setStatus('sent')
+      setForm({ name: '', email: '', interest: form.interest, message: '' })
+    } catch {
+      // fallback: open the visitor's email app with the same subject and message
+      window.location.href = `mailto:${k.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody)}`
+      setStatus('fallback')
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   return (
@@ -77,8 +107,9 @@ export default function Contact() {
               </select>
             </label>
             <label>Message<textarea rows="4" value={form.message} onChange={set('message')} placeholder="Tell us about your budget, preferred location and timeline." /></label>
-            <button className="btn btn-navy" type="submit">Send inquiry <Send size={16} /></button>
-            {sent && <small className="form-note">Your email app should open with your inquiry.</small>}
+            <button className="btn btn-navy" type="submit" disabled={status === 'sending'}>{status === 'sending' ? 'Sending…' : 'Send inquiry'} <Send size={16} /></button>
+            {status === 'sent' && <small className="form-note">Thank you. Your inquiry was sent and we will get back to you soon.</small>}
+            {status === 'fallback' && <small className="form-note">We could not send it directly, so your email app should open with your inquiry. Please press send there.</small>}
           </form>
         </div>
       </section>

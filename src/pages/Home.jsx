@@ -6,6 +6,18 @@ import Skyline from '../components/Skyline.jsx'
 import Video from '../components/Video.jsx'
 import { productIcons } from '../components/Icons.jsx'
 
+// groups developers by their role (for example "In property selling"), keeping the order they were added in
+const groupDevs = (items) => {
+  const groups = []
+  items.forEach((d) => {
+    const type = (d.type || '').trim()
+    let g = groups.find((x) => x.type === type)
+    if (!g) { g = { type, items: [] }; groups.push(g) }
+    g.items.push(d)
+  })
+  return groups
+}
+
 export default function Home() {
   const { content: c } = useContent()
   const reduce = useReducedMotion()
@@ -86,24 +98,29 @@ export default function Home() {
               <h2>{c.accredited.title}</h2>
               <p>{c.accredited.text}</p>
             </div>
-            <div className="devs">
-              {c.accredited.items.map((d, i) => {
-                const projects = (d.projects || '').split('\n').map((x) => x.trim()).filter(Boolean)
-                const body = (
-                  <>
-                    {d.logo
-                      ? <img className="dev-logo" src={d.logo} alt="" loading="lazy" />
-                      : <span className="dev-mark" aria-hidden="true">{(d.name || '?').trim().charAt(0).toUpperCase()}</span>}
-                    <h3>{d.name}</h3>
-                    <small>Accredited developer</small>
-                    {projects.length > 0 && <p>{projects.join(', ')}</p>}
-                  </>
-                )
-                return d.link
-                  ? <a className="dev" href={d.link} target="_blank" rel="noreferrer" key={`${d.name}-${i}`}>{body}</a>
-                  : <div className="dev" key={`${d.name}-${i}`}>{body}</div>
-              })}
-            </div>
+            {groupDevs(c.accredited.items).map((g) => (
+              <div className="dev-group" key={g.type || 'all'}>
+                {g.type && <h3>{g.type}</h3>}
+                <div className="devs" style={{ '--n': Math.min(g.items.length, 4) }}>
+                  {g.items.map((d, i) => {
+                    const projects = (d.projects || '').split('\n').map((x) => x.trim()).filter(Boolean)
+                    const body = (
+                      <>
+                        {d.logo
+                          ? <img className="dev-logo" src={d.logo} alt="" loading="lazy" />
+                          : <span className="dev-mark" aria-hidden="true">{(d.name || '?').trim().charAt(0).toUpperCase()}</span>}
+                        <h3>{d.name}</h3>
+                        {!g.type && <small>Accredited developer</small>}
+                        {projects.length > 0 && <p>{projects.join(', ')}</p>}
+                      </>
+                    )
+                    return d.link
+                      ? <a className="dev" href={d.link} target="_blank" rel="noreferrer" key={`${d.name}-${i}`}>{body}</a>
+                      : <div className="dev" key={`${d.name}-${i}`}>{body}</div>
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}

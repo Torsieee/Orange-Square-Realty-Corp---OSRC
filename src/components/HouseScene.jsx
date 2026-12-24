@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 /*
-  Brick house with a city skyline. The scene loops on its own:
+  Duplex with an orange metal roof and a city skyline. The scene loops on its own:
   DAY_MS of daylight, a sunset, NIGHT_MS of night, then a sunrise.
   Change the three numbers below to retime it.
 
@@ -96,25 +96,16 @@ function blades(seed, n) {
 const circ = (a) => a.map((c) => `<circle cx="${R(c.x)}" cy="${R(c.y)}" r="${R(c.size)}" fill="${c.fill}"/>`).join('')
 const ell = (a) => a.map((l) => `<ellipse cx="${R(l.x)}" cy="${R(l.y)}" rx="${R(l.rx)}" ry="${R(l.ry)}" fill="${l.fill}" transform="rotate(${R(l.rot)} ${R(l.x)} ${R(l.y)})"/>`).join('')
 
-/* ---------- patterns ---------- */
-const brickPat = (id, s) => `<pattern id="${id}" width="48" height="32" patternUnits="userSpaceOnUse"${s ? ` patternTransform="scale(${s})"` : ''}><rect width="48" height="32" fill="#cdbfae"/>` +
-  [[1, 1, 22, 14, '#a8452f'], [25, 1, 22, 14, '#b4513a'], [-11, 17, 22, 14, '#9d3f2c'], [13, 17, 22, 14, '#bb5a41'], [37, 17, 22, 14, '#a64a33']]
-    .map(([x, y, w, h, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/><rect x="${x}" y="${y}" width="${w}" height="2" fill="#fff" opacity=".13"/><rect x="${x}" y="${y + h - 2}" width="${w}" height="2" fill="#000" opacity=".1"/>`).join('') + `</pattern>`
-const shinglePat = `<pattern id="shingle" width="22" height="16" patternUnits="userSpaceOnUse"><rect width="22" height="16" fill="#434a58"/><path d="M0 8H22M0 16H22M11 0V8M0 8V16M22 8V16" stroke="#2a2f3a" stroke-width=".9"/><path d="M1 1H21M12 9H21M1 9H10" stroke="#5c6575" stroke-width=".8" opacity=".6"/></pattern>`
-const PATTERNS = brickPat('brick') + brickPat('brickS', 0.7) + shinglePat
-
-// Tone variation so the brick does not read as a repeating tile.
-function brickVar(x0, x1, y0, y1, seed, p) {
-  const r = mulberry(seed)
-  let s = ''
-  for (let j = Math.ceil((y0 - 1) / 16); 1 + 16 * j + 14 <= y1; j++) {
-    const y = 1 + 16 * j, ox = j % 2 ? 13 : 1
-    for (let x = ox + Math.ceil((x0 - ox) / 24) * 24; x + 22 <= x1; x += 24) {
-      if (r() < p) s += `<rect x="${x}" y="${y}" width="22" height="14" fill="${r() < 0.5 ? '#000' : '#fff'}" opacity="${R(0.05 + r() * 0.09)}"/>`
-    }
-  }
-  return s
-}
+/* ---------- gradients used by the duplex ---------- */
+const PATTERNS = `
+  <linearGradient id="roofG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4764b"/><stop offset="1" stop-color="#d8451f"/></linearGradient>
+  <linearGradient id="creamG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e8cb"/><stop offset="1" stop-color="#ead5ad"/></linearGradient>
+  <linearGradient id="colG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbf1da"/><stop offset="1" stop-color="#dfcba3"/></linearGradient>
+  <linearGradient id="doorG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b5b31"/><stop offset="1" stop-color="#6c3c1e"/></linearGradient>
+  <linearGradient id="glassBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb6d0"/><stop offset=".55" stop-color="#4f7794"/><stop offset="1" stop-color="#2f4b66"/></linearGradient>
+  <linearGradient id="awnG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0603a"/><stop offset="1" stop-color="#c23a1b"/></linearGradient>
+  <linearGradient id="pillarG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e2d6bd"/><stop offset="1" stop-color="#c3b598"/></linearGradient>
+`
 
 /* ---------- sky: stars, rays, clouds, birds ---------- */
 const STARS = (() => {
@@ -211,108 +202,171 @@ const CITY = (() => {
 })()
 
 /* ---------- garden, house, front yard ---------- */
-const walk = { y0: 467, y1: 600, cx: 450, h0: 56, h1: 190 }
-const edge = (t, s) => walk.cx + s * lerp(walk.h0, walk.h1, t)
+// Stacked stone, drawn as real rectangles so there are no tile seams.
+function stoneWall(x0, x1, y0, y1, seed) {
+  const r = mulberry(seed), tones = ['#8a6a4f', '#9c7b5c', '#7a5d46', '#a98b6b', '#6f5441', '#b09578']
+  const rows = 4, rh = (y1 - y0) / rows
+  let s = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#5e4636"/>`
+  for (let j = 0; j < rows; j++) {
+    const y = y0 + j * rh
+    let x = x0 - (j % 2) * 9
+    while (x < x1) {
+      const w = 14 + r() * 14, xa = Math.max(x, x0), xb = Math.min(x + w, x1)
+      if (xb - xa > 2) s += `<rect x="${R(xa + 0.8)}" y="${R(y + 0.8)}" width="${R(xb - xa - 1.6)}" height="${R(rh - 1.6)}" rx="1.2" fill="${tones[(r() * tones.length) | 0]}"/><rect x="${R(xa + 0.8)}" y="${R(y + 0.8)}" width="${R(xb - xa - 1.6)}" height="1.4" fill="#fff" opacity=".16"/>`
+      x += w
+    }
+  }
+  return s
+}
+// Corrugated metal ribs for the roof.
+function corrugation(x0, x1) {
+  let a = '', b = ''
+  for (let x = x0; x < x1; x += 7) { a += `M${x} 195V308`; b += `M${x + 3.5} 195V308` }
+  return `<path d="${a}" stroke="#8f2a10" stroke-width="1.3" fill="none" opacity=".3"/><path d="${b}" stroke="#ffb08a" stroke-width="1" fill="none" opacity=".35"/>`
+}
 
 const YARD = (() => {
   const grass = blades(77, 800)
   const palms = [
-    { t: trunk([300, 270], [296, 190], [292, 100], 13, 8), top: [292, 100], seed: 50, len: 104 },
-    { t: trunk([612, 270], [618, 180], [622, 88], 13, 8), top: [622, 88], seed: 60, len: 106 },
-    { t: trunk([800, 456], [816, 300], [772, 138], 20, 11), top: [772, 138], seed: 70, len: 112 },
+    { t: trunk([300, 270], [296, 195], [292, 110], 13, 8), top: [292, 110], seed: 50, len: 104 },
+    { t: trunk([612, 270], [618, 185], [622, 100], 13, 8), top: [622, 100], seed: 60, len: 106 },
   ].map((p) => ({ ...p, fronds: [-170, -140, -112, -84, -56, -28, 8, 34, 158].map((a, i) => ({ ...frond(a, p.len, a > 0 || a < -150 ? 46 : 22, p.seed + i), i })) }))
   const palmSvg = palms.map((p, k) => `<path d="${p.t.d}" fill="url(#trunkG)"/><path d="${p.t.rings}" stroke="#3e2713" stroke-width="1.4" fill="none" opacity=".4"/><g transform="translate(${p.top[0]} ${p.top[1]})"><g class="crown p${k + 1}">${p.fronds.map((f) => `<path d="${f.leaf}" stroke="${f.i % 2 ? '#3d9b4c' : '#2f8a43'}" stroke-width="2" stroke-linecap="round" fill="none"/><path d="${f.rib}" stroke="#7a9a3a" stroke-width="3" stroke-linecap="round" fill="none"/>`).join('')}<circle cx="-8" cy="11" r="7.5" fill="#6a4524"/><circle cx="8" cy="13" r="7.5" fill="#563519"/><circle cx="0" cy="20" r="7" fill="#6a4524"/></g></g>`).join('')
-  const tree = { c: canopy(84, 330, 100, 56, 5, '#17562b', '#3f9a4c'), l: leaves(84, 330, 100, 200, 6, '#14501f', '#8ccb62') }
-  const crotonSide = plant(166, 462, 50, 9, ['#7a1a2b', '#b3262e', '#d1532a', '#4f8f2f', '#e0a23a', '#2f7a3a'], 54)
-  const crotonSideR = plant(738, 462, 50, 10, ['#8a1f2f', '#c1302f', '#3f8a32', '#e0a23a', '#2f7a3a'], 54)
+  const tree = { c: canopy(84, 340, 100, 56, 5, '#17562b', '#3f9a4c'), l: leaves(84, 340, 100, 200, 6, '#14501f', '#8ccb62') }
+  const crotonSideL = plant(158, 448, 50, 9, ['#7a1a2b', '#b3262e', '#d1532a', '#4f8f2f', '#e0a23a', '#2f7a3a'], 56)
+  const crotonSideR = plant(745, 448, 50, 10, ['#8a1f2f', '#c1302f', '#3f8a32', '#e0a23a', '#2f7a3a'], 56)
+
   const ground =
     `<path d="M0 438Q225 426 450 434T900 428V600H0Z" fill="url(#lawnG)"/>` +
     `<path d="${grass[0]}" stroke="#3f8a35" stroke-width="1.1" fill="none" opacity=".8"/><path d="${grass[1]}" stroke="#6cb552" stroke-width="1.1" fill="none" opacity=".8"/><path d="${grass[2]}" stroke="#b7e08a" stroke-width="1" fill="none" opacity=".7"/>` +
-    `<path d="M76 472Q80 410 84 340L98 340Q100 410 106 472Z" fill="url(#trunkG)"/>` + circ(tree.c) + ell(tree.l) +
+    `<path d="M76 472Q80 420 84 350L98 350Q100 420 106 472Z" fill="url(#trunkG)"/>` + circ(tree.c) + ell(tree.l) +
     palmSvg +
-    `<g>${ell(crotonSide)}${ell(crotonSideR)}</g>` +
-    `<polygon points="702,446 790,452 872,488 712,490" fill="#1d4a22" opacity=".3" filter="url(#b6)"/>`
+    `<ellipse cx="450" cy="448" rx="272" ry="8" fill="#1d4a22" opacity=".3" filter="url(#b6)"/>`
 
-  const WIN = (id, x, y, w, h, shut, delay) => {
-    const cx = x + w / 2, cy = y + h / 2
-    let b = ''
-    if (shut) for (const sx of [x - 22, x + w + 8]) {
-      b += `<rect x="${sx}" y="${y - 4}" width="14" height="${h + 8}" fill="url(#shutG)"/>`
-      for (let k = 0; k < 8; k++) b += `<rect x="${sx + 2}" y="${R(y + 2 + k * ((h + 4) / 8))}" width="10" height="1.4" fill="#10261e" opacity=".55"/>`
-    }
-    b += `<rect x="${x - 8}" y="${y - 14}" width="${w + 16}" height="9" fill="#d6cdbd"/><rect x="${x - 8}" y="${y - 14}" width="${w + 16}" height="2" fill="#fff" opacity=".4"/>` +
-      `<rect x="${x - 6}" y="${y - 5}" width="${w + 12}" height="${h + 10}" fill="#f2ede3"/>` +
-      `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#glass)"/>` +
-      `<polygon points="${x},${y} ${R(x + w * 0.5)},${y} ${R(x + w * 0.18)},${y + h} ${x},${y + h}" fill="url(#refl)" opacity=".7"/>` +
-      `<path d="M${cx} ${y}V${y + h}M${x} ${cy}H${x + w}" stroke="#f2ede3" stroke-width="3"/>` +
-      `<rect x="${x - 9}" y="${y + h + 5}" width="${w + 18}" height="6" fill="#d6cdbd"/><rect x="${x - 9}" y="${y + h + 11}" width="${w + 18}" height="3" fill="#000" opacity=".25"/>` +
+  /* ----- a barred window with a metal awning ----- */
+  const WIN = (id, x, y, w, h, delay) => {
+    const cx = x + w / 2
+    let bars = ''
+    for (let bx = x + 4; bx < x + w - 1; bx += 6) bars += `M${bx} ${y}V${y + h}`
+    const grille = `<path d="${bars}M${x} ${R(y + h * 0.55)}H${x + w}" stroke="#14181f" stroke-width="1.6" fill="none"/>` +
+      `<path d="M${cx - 18} ${y + h - 8}q9 -13 18 0q9 13 18 0" stroke="#14181f" stroke-width="1.4" fill="none"/>`
+    let awnRibs = ''
+    for (let i = 0; i <= 8; i++) { const t = i / 8; awnRibs += `M${R(lerp(x - 14, x + w + 14, t))} ${y - 25}L${R(lerp(x - 20, x + w + 20, t))} ${y - 5}` }
+    const b = `<polygon points="${x - 20},${y - 5} ${x - 14},${y - 25} ${x + w + 14},${y - 25} ${x + w + 20},${y - 5}" fill="url(#awnG)"/>` +
+      `<path d="${awnRibs}" stroke="#8d2512" stroke-width="1" fill="none" opacity=".5"/>` +
+      `<rect x="${x - 20}" y="${y - 7}" width="${w + 40}" height="3" fill="#8d2512"/>` +
+      `<path d="M${x - 10} ${y - 4}v11l9 -11zM${x + w + 10} ${y - 4}v11l-9 -11z" fill="#5d3519"/>` +
+      `<rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" fill="#fbf6ea"/>` +
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#glassBar)"/>` +
+      `<polygon points="${x},${y} ${R(x + w * 0.45)},${y} ${R(x + w * 0.15)},${y + h} ${x},${y + h}" fill="url(#refl)" opacity=".6"/>` +
+      grille +
+      `<rect x="${x - 6}" y="${y + h + 4}" width="${w + 12}" height="4" fill="#fbf6ea"/><rect x="${x - 6}" y="${y + h + 8}" width="${w + 12}" height="2" fill="#000" opacity=".22"/>` +
       `<clipPath id="gc-${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#gc-${id})" class="glintg"><polygon class="glint" style="animation-delay:${delay}s" points="${x - 34},${y + h} ${x - 10},${y} ${x + 6},${y} ${x - 18},${y + h}" fill="#fff"/></g>`
-    const g = `<rect x="${x - 14}" y="${y - 14}" width="${w + 28}" height="${h + 28}" fill="url(#haloG)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#warm)"/>` +
-      `<path d="M${x} ${y}h${R(w * 0.2)}q-4 ${R(h * 0.5)} 2 ${h}h-${R(w * 0.2)}zM${x + w} ${y}h-${R(w * 0.2)}q4 ${R(h * 0.5)} -2 ${h}h${R(w * 0.2)}z" fill="#b4573a" opacity=".55"/>` +
-      `<path d="M${cx} ${y}V${y + h}M${x} ${cy}H${x + w}" stroke="#6b5a45" stroke-width="3"/>`
+    const g = `<rect x="${x - 12}" y="${y - 12}" width="${w + 24}" height="${h + 24}" fill="url(#haloG)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#warm)"/>` + grille
     return { b, g }
   }
-  const w1 = WIN('a', 236, 340, 78, 72, true, 0), w2 = WIN('b', 586, 340, 78, 72, true, 4.5)
+  const w1 = WIN('a', 244, 346, 72, 50, 0), w2 = WIN('b', 582, 346, 72, 50, 4.5)
+
+  /* ----- a wooden door with a lattice panel ----- */
+  const DOOR = (x, y, w, h) => {
+    const cl = `dc-${x}`, px = x + 6, py = y + 7, pw = w - 12, ph = 24
+    let lat = ''
+    for (let k = -4; k <= 5; k++) lat += `M${px + k * 7} ${py}l${ph} ${ph}M${px + k * 7 + ph} ${py}l${-ph} ${ph}`
+    return `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 5}" fill="#fbf6ea"/>` +
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#doorG)"/>` +
+      `<clipPath id="${cl}"><rect x="${px}" y="${py}" width="${pw}" height="${ph}"/></clipPath>` +
+      `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="#3a2314"/><path d="${lat}" clip-path="url(#${cl})" stroke="#c98a4b" stroke-width="1" fill="none" opacity=".8"/>` +
+      `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="none" stroke="#e8c79b" stroke-opacity=".5"/>` +
+      `<rect x="${px}" y="${y + 36}" width="${pw}" height="${h - 42}" fill="#000" opacity=".14"/><rect x="${px}" y="${y + 36}" width="${pw}" height="${h - 42}" fill="none" stroke="#e8c79b" stroke-opacity=".3"/>` +
+      `<circle cx="${x + w - 5}" cy="${y + 34}" r="1.8" fill="#d6a64a"/>`
+  }
+
   const lantern = (x, y) => ({
-    b: `<path d="M${x - 6} ${y}h12l-2 16h-8z" fill="#17181b"/><rect x="${x - 4}" y="${y + 3}" width="8" height="10" fill="#f6dc9a"/><rect x="${x - 7}" y="${y - 3}" width="14" height="3" fill="#0f1012"/>`,
+    b: `<rect x="${x - 1}" y="${y - 6}" width="2" height="6" fill="#17181b"/><path d="M${x - 6} ${y}h12l-2 16h-8z" fill="#17181b"/><rect x="${x - 4}" y="${y + 3}" width="8" height="10" fill="#f6dc9a"/><rect x="${x - 7}" y="${y - 3}" width="14" height="3" fill="#0f1012"/>`,
     g: `<circle cx="${x}" cy="${y + 8}" r="30" fill="url(#lampG)"/><rect x="${x - 4}" y="${y + 3}" width="8" height="10" fill="#ffe7a8"/>`,
   })
-  const l1 = lantern(398, 372), l2 = lantern(502, 372)
+  const l1 = lantern(380, 346), l2 = lantern(519, 346)
+  const plaque = (x, t) => `<rect x="${x - 9}" y="372" width="18" height="13" rx="1" fill="#f5f1e6" stroke="#bdb7a8" stroke-width=".6"/>` +
+    `<text x="${x}" y="377.2" font-size="3.2" text-anchor="middle" fill="#444" font-family="Arial,Helvetica,sans-serif">UNIT</text>` +
+    `<text x="${x}" y="383.6" font-size="6.5" font-weight="700" text-anchor="middle" fill="#222" font-family="Arial,Helvetica,sans-serif">${t}</text>`
 
+  // front-facing gable over each unit: white trim, cream wall, round vent
+  const gable = (cx) =>
+    `<polygon points="${cx - 96},314 ${cx},224 ${cx + 96},314" fill="#fbf6ea"/>` +
+    `<polygon points="${cx - 86},312 ${cx},234 ${cx + 86},312" fill="url(#creamG)"/><polygon points="${cx - 86},312 ${cx},234 ${cx + 86},312" fill="url(#wallShade)"/>` +
+    `<circle cx="${cx}" cy="289" r="9" fill="#fbf6ea"/><circle cx="${cx}" cy="289" r="6.6" fill="#cfd6dc"/>` +
+    `<path d="M${cx - 5} 286h10M${cx - 6} 289h12M${cx - 5} 292h10" stroke="#7c8a97" stroke-width="1"/>`
+
+  const step = (cx) => [0, 1, 2].map((i) => {
+    const w = 57 + i * 4, y = 429 + i * 7.5
+    return `<rect x="${R(cx - w / 2)}" y="${y}" width="${w}" height="3" fill="#dcd6c9"/><rect x="${R(cx - w / 2)}" y="${y + 3}" width="${w}" height="4.5" fill="#aaa496"/>`
+  }).join('')
+  const rail = (x0, x1) => {
+    let s = `<rect x="${x0}" y="408" width="${x1 - x0}" height="3" fill="#7a4a26"/><rect x="${x0}" y="425" width="${x1 - x0}" height="2.5" fill="#7a4a26"/>`
+    for (let x = x0 + 4; x < x1 - 2; x += 4.4) s += `<rect x="${R(x)}" y="411" width="1.6" height="14" fill="#8d5a30"/>`
+    for (const px of [x0, x1 - 3.4]) s += `<rect x="${px}" y="404" width="3.4" height="26" fill="#6a3f1f"/>`
+    return s
+  }
+
+  const HIPL = '160,308 211,195 449,195 449,308', HIPR = '449,308 449,195 691,195 748,308'
   const house =
-    `<polygon points="168,306 732,306 612,196 288,196" fill="url(#shingle)"/><polygon points="168,306 732,306 612,196 288,196" fill="url(#roofShade)"/>` +
-    `<polygon points="168,306 288,196 288,306" fill="#fff" opacity=".06"/><polygon points="732,306 612,196 612,306" fill="#000" opacity=".28"/>` +
-    `<path d="M168 306L288 196M732 306L612 196" stroke="#2d323d" stroke-width="5" stroke-linecap="round"/><rect x="288" y="193" width="324" height="6" fill="#2d323d"/><line x1="288" y1="196" x2="612" y2="196" stroke="#6b7385" stroke-width="1.5" opacity=".7"/>` +
-    `<rect x="534" y="228" width="48" height="8" fill="#2d323d"/><rect x="540" y="138" width="36" height="91" fill="url(#brick)"/><rect x="540" y="138" width="36" height="91" fill="url(#wallShade)"/><rect x="535" y="130" width="46" height="10" fill="#d2c9bb"/><rect x="535" y="130" width="46" height="3" fill="#fff" opacity=".35"/>` +
-    `<g transform="translate(558 128)"><circle class="puff" r="8" fill="url(#puffG)"/><circle class="puff q2" r="8" fill="url(#puffG)"/><circle class="puff q3" r="8" fill="url(#puffG)"/></g>` +
-    `<rect x="166" y="304" width="568" height="9" fill="#efe9de"/><rect x="166" y="313" width="568" height="3" fill="#000" opacity=".25"/>` +
-    `<rect x="200" y="313" width="500" height="119" fill="url(#brick)"/>` + brickVar(200, 700, 313, 430, 3, 0.4) +
-    `<rect x="200" y="313" width="500" height="119" fill="url(#wallShade)"/><rect x="200" y="316" width="500" height="30" fill="url(#eaveSh)"/>` +
-    `<rect x="200" y="313" width="6" height="119" fill="#fff" opacity=".12"/><rect x="694" y="313" width="6" height="119" fill="#000" opacity=".2"/>` +
-    `<rect x="196" y="428" width="508" height="18" fill="url(#stone)"/><rect x="196" y="428" width="508" height="3" fill="#fff" opacity=".35"/>` +
+    /* corrugated metal roof, two halves meeting at the party wall */
+    `<clipPath id="roofL"><polygon points="${HIPL}"/></clipPath><clipPath id="roofR"><polygon points="${HIPR}"/></clipPath>` +
+    `<polygon points="${HIPL}" fill="url(#roofG)"/><polygon points="${HIPR}" fill="url(#roofG)"/>` +
+    `<g clip-path="url(#roofL)">${corrugation(150, 449)}</g><g clip-path="url(#roofR)">${corrugation(449, 760)}</g>` +
+    `<polygon points="160,308 211,195 691,195 748,308" fill="url(#wallShade)"/><polygon points="160,308 211,195 691,195 748,308" fill="url(#roofShade)" opacity=".5"/>` +
+    `<path d="M160 308L211 195M748 308L691 195" stroke="#b83a1a" stroke-width="3" stroke-linecap="round"/><rect x="211" y="192" width="480" height="5" fill="#c23c1a"/><rect x="211" y="192" width="480" height="1.6" fill="#ffb08a" opacity=".6"/>` +
+    `<rect x="156" y="305" width="596" height="8" fill="#fbf6ea"/><rect x="156" y="313" width="596" height="3" fill="#000" opacity=".22"/>` +
+    gable(282) + gable(616) +
+    /* cream walls, stone base */
+    `<rect x="198" y="313" width="504" height="91" fill="url(#creamG)"/><rect x="198" y="313" width="504" height="91" fill="url(#wallShade)"/><rect x="198" y="316" width="504" height="26" fill="url(#eaveSh)"/>` +
+    stoneWall(198, 361, 403, 442, 5) + stoneWall(541, 702, 403, 442, 6) +
+    `<rect x="198" y="403" width="163" height="2" fill="#000" opacity=".3"/><rect x="541" y="403" width="161" height="2" fill="#000" opacity=".3"/>` +
+    `<rect x="198" y="438" width="163" height="6" fill="url(#aoG)"/><rect x="541" y="438" width="161" height="6" fill="url(#aoG)"/>` +
+    /* porch */
+    `<rect x="361" y="403" width="180" height="27" fill="#c9c2b4"/><rect x="361" y="403" width="180" height="5" fill="#000" opacity=".16"/><rect x="361" y="428" width="180" height="2" fill="#fff" opacity=".35"/>` +
+    step(415) + step(483) + rail(362, 386) + rail(514, 538) +
     w1.b + w2.b +
-    `<rect x="378" y="318" width="144" height="114" fill="url(#porchIn)"/>` +
-    `<rect x="414" y="340" width="72" height="92" fill="#f2ede3"/><rect x="420" y="346" width="60" height="86" fill="url(#door)"/>` +
-    `<rect x="426" y="352" width="22" height="34" fill="#0c1a16" opacity=".4"/><rect x="452" y="352" width="22" height="34" fill="#0c1a16" opacity=".4"/><rect x="426" y="392" width="22" height="34" fill="#000" opacity=".22"/><rect x="452" y="392" width="22" height="34" fill="#000" opacity=".22"/>` +
-    `<rect x="426" y="352" width="22" height="34" fill="none" stroke="#fff" stroke-opacity=".14"/><rect x="452" y="352" width="22" height="34" fill="none" stroke="#fff" stroke-opacity=".14"/>` +
-    `<circle cx="472" cy="392" r="2.6" fill="#d6a64a"/>` + l1.b + l2.b +
-    `<rect x="372" y="432" width="156" height="14" fill="#8f8576"/>` +
-    [366, 522].map((x) => `<rect x="${x}" y="318" width="12" height="114" fill="url(#trim)"/><rect x="${x - 4}" y="316" width="20" height="6" fill="#f2ede3"/><rect x="${x - 4}" y="426" width="20" height="8" fill="#e4dccd"/>`).join('') +
-    `<rect x="352" y="304" width="196" height="14" fill="#f2ede3"/><rect x="352" y="316" width="196" height="3" fill="#000" opacity=".25"/>` +
-    `<polygon points="352,304 450,222 548,304" fill="#ece5d8"/><polygon points="372,300 450,236 528,300" fill="#d9cdb8"/><polygon points="372,300 450,236 528,300" fill="url(#wallShade)"/>` +
-    `<polyline points="346,308 450,216 554,308" fill="none" stroke="#353b48" stroke-width="9" stroke-linejoin="miter"/><polyline points="346,304 450,212 554,304" fill="none" stroke="#6b7385" stroke-width="2" opacity=".7"/>` +
-    `<circle cx="450" cy="272" r="17" fill="#f2ede3"/><circle cx="450" cy="272" r="13" fill="url(#glass)"/><path d="M450 259V285M437 272H463" stroke="#f2ede3" stroke-width="2.4"/>` +
-    `<polygon points="410,446 490,446 494,453 406,453" fill="#d6d1c6"/><polygon points="406,453 494,453 499,460 401,460" fill="#c6c0b4"/><polygon points="401,460 499,460 504,467 396,467" fill="#d3cec3"/>` +
-    `<rect x="406" y="453" width="88" height="2" fill="#fff" opacity=".6"/><rect x="401" y="460" width="98" height="2" fill="#fff" opacity=".6"/>`
+    DOOR(395, 345, 40, 58) + DOOR(463, 345, 40, 58) +
+    l1.b + l2.b + plaque(380, 'A') + plaque(519, 'B') +
+    /* party wall between the two units */
+    `<rect x="443" y="186" width="13" height="267" fill="url(#colG)"/><rect x="440" y="182" width="19" height="6" fill="#fbf6ea"/><rect x="440" y="182" width="19" height="2" fill="#fff" opacity=".6"/>`
 
   const houseG = `<g class="H">${w1.g}${w2.g}${l1.g}${l2.g}` +
-    `<rect x="426" y="352" width="22" height="34" fill="#ffd98a" opacity=".85"/><rect x="452" y="352" width="22" height="34" fill="#ffd98a" opacity=".85"/>` +
-    `<circle cx="450" cy="272" r="30" fill="url(#haloG)"/><circle cx="450" cy="272" r="13" fill="url(#warm)"/><path d="M450 259V285M437 272H463" stroke="#6b5a45" stroke-width="2.4"/>` +
-    `<polygon points="420,432 480,432 540,484 360,484" fill="url(#poolG)"/></g>`
+    `<polygon points="361,403 541,403 575,452 327,452" fill="url(#poolG)"/></g>`
 
-  const bands = Array.from({ length: 8 }, (_, i) => {
-    const ta = Math.pow(i / 8, 1.35) + 0.02, tb = ta + (0.055 + i * 0.012)
-    const ya = lerp(walk.y0, walk.y1, ta), yb = lerp(walk.y0, walk.y1, Math.min(1, tb))
-    const wa = lerp(walk.h0, walk.h1, ta) * 0.62, wb = lerp(walk.h0, walk.h1, Math.min(1, tb)) * 0.62
-    return `${walk.cx - wa},${ya} ${walk.cx + wa},${ya} ${walk.cx + wb},${yb} ${walk.cx - wb},${yb}`
-  })
-  const hedge = (side, seed) => {
+  /* ----- front yard: path, low wall, gates, hedges, plants, dog ----- */
+  const pathPts = '388,452 510,452 524,494 374,494'
+  const pathLines = [462, 472, 483].map((y) => { const t = (y - 452) / 42; return `<path d="M${R(lerp(388, 374, t))} ${y}H${R(lerp(510, 524, t))}" stroke="#a79f8d" stroke-width="1" opacity=".6"/>` }).join('')
+  const wallSeg = (x, w) => {
+    let s = `<rect x="${x}" y="455" width="${w}" height="35" fill="#d3c6ad"/><rect x="${x}" y="455" width="${w}" height="35" fill="url(#wallShade)"/>` +
+      `<rect x="${x}" y="451" width="${w}" height="5" fill="#e4d9c2"/><rect x="${x}" y="451" width="${w}" height="1.6" fill="#fff" opacity=".5"/><rect x="${x}" y="490" width="${w}" height="8" fill="url(#aoG)"/>`
+    for (let px = x + 69; px < x + w - 20; px += 69) s += `<rect x="${px}" y="456" width="1.4" height="34" fill="#000" opacity=".12"/>`
+    return s
+  }
+  const pillar = (x) => `<rect x="${x}" y="446" width="22" height="44" fill="url(#pillarG)"/><rect x="${x + 4}" y="455" width="14" height="24" fill="none" stroke="#000" stroke-opacity=".12"/>` +
+    `<rect x="${x - 3}" y="441" width="28" height="6" fill="#e6dcc6"/><rect x="${x - 3}" y="441" width="28" height="1.6" fill="#fff" opacity=".6"/><rect x="${x}" y="490" width="22" height="7" fill="url(#aoG)"/>`
+  const gate = (x0, x1) => {
+    const curve = (t) => 466 - 56 * t * (1 - t)
+    let bars = ''
+    for (let x = x0 + 3; x < x1 - 1; x += 4.5) bars += `M${R(x)} 488V${R(curve((x - x0) / (x1 - x0)))}`
+    return `<path d="M${x0} 488V466Q${(x0 + x1) / 2} 438 ${x1} 466V488" stroke="#15181d" stroke-width="2" fill="none"/>` +
+      `<path d="${bars}M${x0} 477H${x1}" stroke="#15181d" stroke-width="1.5" fill="none"/>`
+  }
+  const hedge = (xa, xb, seed) => {
     const r = mulberry(seed)
     let blobs = [], fl = ''
     for (let i = 0; i < 8; i++) {
-      const t = i / 7, y = lerp(494, 596, t), rad = 16 + t * 18
-      const x = edge((y - walk.y0) / (walk.y1 - walk.y0), side) + side * (rad * 0.55 + 4)
+      const t = i / 7, y = lerp(484, 590, t), rad = 15 + t * 17, x = lerp(xa, xb, t)
       blobs = blobs.concat(canopy(x, y - rad * 0.5, rad * 1.1, 9, seed + i, '#1d5d2e', '#68ad4a', rad * 0.35, rad * 0.4))
       for (let k = 0; k < 7; k++) fl += `<circle cx="${R(x + (r() - 0.5) * rad * 1.5)}" cy="${R(y - rad * (0.2 + r() * 0.9))}" r="${R(1.6 + t * 2)}" fill="${r() > 0.35 ? '#e8452c' : '#ff7a00'}"/>`
     }
     return circ(blobs) + fl
   }
-  const wallSeg = (x, w) => `<rect x="${x}" y="462" width="${w}" height="24" fill="url(#brickS)"/><rect x="${x}" y="462" width="${w}" height="24" fill="url(#wallShade)"/><rect x="${x}" y="458" width="${w}" height="6" fill="#d2c9bb"/><rect x="${x}" y="458" width="${w}" height="2" fill="#fff" opacity=".4"/><rect x="${x}" y="486" width="${w}" height="8" fill="url(#aoG)"/>`
-  const pillar = (x) => `<rect x="${x}" y="448" width="22" height="40" fill="url(#brickS)"/><rect x="${x}" y="448" width="22" height="40" fill="url(#wallShade)"/><rect x="${x - 5}" y="442" width="32" height="8" fill="#d2c9bb"/><rect x="${x - 5}" y="442" width="32" height="2" fill="#fff" opacity=".4"/><path d="M${x + 4} 442h14l-1 -8h-12z" fill="#17181b"/><rect x="${x + 6}" y="424" width="10" height="12" fill="#f6dc9a"/><path d="M${x + 2} 425l9 -9 9 9z" fill="#17181b"/>`
   const croton = [
-    plant(78, 566, 70, 3, ['#7a1a2b', '#b3262e', '#d1532a', '#4f8f2f', '#e0a23a', '#2f7a3a'], 78),
-    plant(168, 582, 46, 8, ['#8a1f2f', '#c1302f', '#3f8a32', '#e0a23a', '#2f7a3a'], 52),
-    plant(742, 582, 46, 12, ['#7a1a2b', '#b3262e', '#d1532a', '#3f8a32', '#e0a23a'], 54),
+    plant(70, 566, 70, 3, ['#7a1a2b', '#b3262e', '#d1532a', '#4f8f2f', '#e0a23a', '#2f7a3a'], 78),
+    plant(158, 582, 46, 8, ['#8a1f2f', '#c1302f', '#3f8a32', '#e0a23a', '#2f7a3a'], 52),
+    plant(722, 584, 46, 12, ['#7a1a2b', '#b3262e', '#d1532a', '#3f8a32', '#e0a23a'], 54),
   ]
   const bush = { c: canopy(826, 540, 66, 38, 14, '#1d5d2e', '#6cb04c', 14, 16), l: leaves(826, 540, 66, 110, 15, '#1a5a2c', '#9bd070') }
   const bf = Array.from({ length: 26 }, (_, i) => { const r = mulberry(40 + i); return `<circle cx="${R(826 + (r() - 0.5) * 116)}" cy="${R(540 + (r() - 0.65) * 66)}" r="3.2" fill="${r() > 0.4 ? '#e8452c' : '#ff7a00'}"/>` }).join('')
@@ -324,18 +378,17 @@ const YARD = (() => {
     `<path d="M40 -60Q44 -57 48 -60" stroke="#6b4423" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="29" cy="-74" r="2.8" fill="#1a1a1a"/><circle cx="28.2" cy="-75" r=".9" fill="#fff"/><path d="M10 -84Q0 -70 8 -56Q22 -60 24 -78Z" fill="#7d4c26"/></g>`
 
   const front =
-    `<polygon points="${edge(0, -1)},${walk.y0} ${edge(0, 1)},${walk.y0} ${edge(1, 1)},${walk.y1} ${edge(1, -1)},${walk.y1}" fill="url(#walkG)"/>` +
-    bands.map((b) => `<polygon points="${b}" fill="#cbc2b2" opacity=".7"/>`).join('') +
-    `<polygon points="${edge(0, -1)},${walk.y0} ${edge(1, -1)},${walk.y1} ${edge(1, -1) + 7},${walk.y1} ${edge(0, -1) + 3},${walk.y0}" fill="#fff" opacity=".5"/>` +
-    wallSeg(0, 352) + wallSeg(548, 352) + pillar(352) + pillar(526) +
-    hedge(-1, 200) + hedge(1, 300) +
+    `<polygon points="${pathPts}" fill="url(#walkG)"/>${pathLines}` +
+    `<g>${ell(crotonSideL)}${ell(crotonSideR)}</g>` +
+    wallSeg(0, 275) + wallSeg(625, 275) +
+    pillar(275) + pillar(352) + pillar(524) + pillar(603) +
+    gate(297, 352) + gate(546, 603) +
+    hedge(352, 262, 200) + hedge(547, 643, 300) +
     croton.map((set) => `<g>${ell(set)}</g>`).join('') +
     `<g>${circ(bush.c)}${ell(bush.l)}${bf}</g>` +
     `<ellipse cx="170" cy="598" rx="90" ry="10" fill="#1d4a22" opacity=".28" filter="url(#b6)"/>` + dog
 
-  const frontG = `<g class="H"><circle cx="363" cy="430" r="48" fill="url(#lampG)"/><circle cx="537" cy="430" r="48" fill="url(#lampG)"/>` +
-    `<rect x="358" y="424" width="10" height="12" fill="#ffe7a8"/><rect x="532" y="424" width="10" height="12" fill="#ffe7a8"/>` +
-    `<ellipse cx="450" cy="522" rx="130" ry="26" fill="url(#poolG)"/><ellipse cx="450" cy="580" rx="170" ry="20" fill="url(#poolG)" opacity=".6"/></g>`
+  const frontG = `<g class="H"><ellipse cx="449" cy="472" rx="120" ry="22" fill="url(#poolG)"/><ellipse cx="449" cy="540" rx="190" ry="26" fill="url(#poolG)" opacity=".5"/></g>`
 
   const fr = mulberry(90)
   let flies = ''
@@ -367,21 +420,14 @@ const DEFS = `<defs>
   <linearGradient id="roofShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></linearGradient>
   <linearGradient id="wallShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0500" stop-opacity=".22"/></linearGradient>
   <linearGradient id="eaveSh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
-  <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfc6b6"/><stop offset="1" stop-color="#a99f8e"/></linearGradient>
-  <linearGradient id="trim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbf7ee"/><stop offset="1" stop-color="#ddd4c3"/></linearGradient>
-  <linearGradient id="shutG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f6a52"/><stop offset="1" stop-color="#1f4a38"/></linearGradient>
-  <linearGradient id="door" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f5d51"/><stop offset="1" stop-color="#1b3a32"/></linearGradient>
-  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9e1f5"/><stop offset=".5" stop-color="#7fb9d6"/><stop offset="1" stop-color="#3a6f86"/></linearGradient>
   <linearGradient id="refl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a1"/><stop offset="1" stop-color="#ffb85a"/></linearGradient>
   <radialGradient id="haloG"><stop offset="0" stop-color="#ffc86e" stop-opacity=".5"/><stop offset="1" stop-color="#ffc86e" stop-opacity="0"/></radialGradient>
   <radialGradient id="lampG"><stop offset="0" stop-color="#ffe0a0" stop-opacity=".9"/><stop offset=".4" stop-color="#ffc86e" stop-opacity=".3"/><stop offset="1" stop-color="#ffc86e" stop-opacity="0"/></radialGradient>
   <radialGradient id="poolG"><stop offset="0" stop-color="#ffd68a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd68a" stop-opacity="0"/></radialGradient>
-  <radialGradient id="puffG"><stop offset="0" stop-color="#e6e9ed" stop-opacity=".85"/><stop offset="1" stop-color="#e6e9ed" stop-opacity="0"/></radialGradient>
   <radialGradient id="ffG"><stop offset="0" stop-color="#e8ff8a" stop-opacity=".9"/><stop offset="1" stop-color="#e8ff8a" stop-opacity="0"/></radialGradient>
   <linearGradient id="trunkG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a98258"/><stop offset="1" stop-color="#5e3d22"/></linearGradient>
   <linearGradient id="walkG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d3c6"/><stop offset="1" stop-color="#ece7dc"/></linearGradient>
-  <linearGradient id="porchIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3224"/><stop offset="1" stop-color="#2b1812"/></linearGradient>
   <linearGradient id="dogG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2a763"/><stop offset="1" stop-color="#b87a3d"/></linearGradient>
   <linearGradient id="aoG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
   <filter id="dimF" x="0" y="0" width="900" height="600" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feColorMatrix id="dimM" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter>
@@ -469,9 +515,6 @@ const CSS = `
 .hs-scene .p2{animation-duration:8.5s;animation-delay:-2s}
 .hs-scene .p3{animation-duration:6.5s;animation-delay:-4s}
 .hs-scene .dogtail{transform-origin:-30px -22px;animation:hs-wag 1.1s ease-in-out infinite alternate}
-.hs-scene .puff{animation:hs-puff 8s ease-out infinite;opacity:0}
-.hs-scene .puff.q2{animation-delay:-2.7s}
-.hs-scene .puff.q3{animation-delay:-5.4s}
 @keyframes hs-twinkle{0%,100%{opacity:.25}50%{opacity:1}}
 @keyframes hs-shoot{0%,92%{opacity:0;transform:translate(0,0)}93%{opacity:.9}100%{opacity:0;transform:translate(-170px,92px)}}
 @keyframes hs-breathe{from{opacity:.55}to{opacity:1}}
@@ -482,7 +525,6 @@ const CSS = `
 @keyframes hs-flap{0%,100%{transform:rotate(22deg)}50%{transform:rotate(-30deg)}}
 @keyframes hs-sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.8deg)}}
 @keyframes hs-wag{from{transform:rotate(-9deg)}to{transform:rotate(11deg)}}
-@keyframes hs-puff{0%{opacity:0;transform:translate(0,0) scale(.6)}14%{opacity:.6}100%{opacity:0;transform:translate(16px,-74px) scale(2.8)}}
 @keyframes hs-glint{0%,68%{transform:translateX(0);opacity:0}76%{opacity:.55}100%{transform:translateX(130px);opacity:0}}
 @keyframes hs-wander{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--dx),var(--dy))}}
 @keyframes hs-blink{0%,100%{opacity:.15}50%{opacity:1}}
@@ -549,7 +591,7 @@ export default function HouseScene() {
         className="hs-scene"
         viewBox="0 0 900 600"
         role="img"
-        aria-label="Illustration of a red brick house with a white porch, palms, tropical plants and a dog, with a city skyline behind it. It loops between a sunny day with flying birds and a moonlit night with lit windows."
+        aria-label="Illustration of a two-unit cream house with an orange metal roof, barred windows, two doors labelled Unit A and Unit B, a low front wall with gates, palms, tropical plants and a dog, with a city skyline behind it. It loops between a sunny day with flying birds and a moonlit night with lit windows."
         dangerouslySetInnerHTML={{ __html: SCENE }}
       />
     </>

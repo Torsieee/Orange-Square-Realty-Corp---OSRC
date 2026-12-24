@@ -46,17 +46,6 @@ export default function About() {
           </ul>
         </div>
       </section>
-
-      <section className="section section-mist">
-        <div className="wrap mv-grid">
-          {a.clients.map((cl, i) => (
-            <article className={`mv ${i % 2 ? 'mv-navy' : 'mv-orange'}`} key={`${cl.title}-${i}`}>
-              <h2>{cl.title}</h2>
-              <p>{cl.text}</p>
-            </article>
-          ))}
-        </div>
-      </section>
     </>
   )
 }

@@ -234,7 +234,7 @@ function Editor() {
                 <Text label="Section heading" value={draft.productsIntro.title} onChange={(v) => intro({ title: v })} />
                 <Area label="Short description" rows={2} value={draft.productsIntro.text} onChange={(v) => intro({ text: v })} />
                 <ListEditor items={draft.products} onChange={setList('products')} addLabel="Add property type" title={(p, i) => p.title || `Property ${i + 1}`}
-                  makeNew={() => ({ icon: 'house', title: '', text: '' })}>
+                  makeNew={() => ({ name: '', type: '', logo: '', link: '', projects: '' })}>
                   {(p, set) => (
                     <>
                       <Field label="Icon">
@@ -259,6 +259,7 @@ function Editor() {
                   {(d, set) => (
                     <>
                       <Text label="Developer name" value={d.name} onChange={(v) => set({ name: v })} />
+                      <Text label="Role (for example: For sales)" value={d.type} onChange={(v) => set({ type: v })} />
                       <Media label="Logo (optional)" hint="Without a logo, the first letter of the name is shown." value={d.logo} onChange={(v) => set({ logo: v })} />
                       <Text label="Website link (optional)" value={d.link} onChange={(v) => set({ link: v })} placeholder="https://" />
                       <Lines label="Projects (optional)" hint="One project per line." value={(d.projects || '').split('\n')} onChange={(v) => set({ projects: v.join('\n') })} rows={3} />
@@ -275,16 +276,6 @@ function Editor() {
                 <Area label="Mission" rows={3} value={draft.about.mission} onChange={(v) => about({ mission: v })} />
                 <Area label="Vision" rows={3} value={draft.about.vision} onChange={(v) => about({ vision: v })} />
                 <Lines label="Core values" hint="One per line, written as Title: description." value={draft.about.objectives} onChange={(v) => about({ objectives: v })} />
-                <h3>Who we serve</h3>
-                <ListEditor items={draft.about.clients} onChange={(items) => about({ clients: items })} addLabel="Add client group" title={(x, i) => x.title || `Group ${i + 1}`}
-                  makeNew={() => ({ title: '', text: '' })}>
-                  {(x, set) => (
-                    <>
-                      <Text label="Title" value={x.title} onChange={(v) => set({ title: v })} />
-                      <Area label="Description" rows={3} value={x.text} onChange={(v) => set({ text: v })} />
-                    </>
-                  )}
-                </ListEditor>
               </>
             )}
 

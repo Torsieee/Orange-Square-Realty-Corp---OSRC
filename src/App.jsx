@@ -118,7 +118,6 @@ function Shell() {
           </div>
           <div className="wrap footer-bottom">
             <span>© {new Date().getFullYear()} {content.company}. All rights reserved.</span>
-            <a href="#/admin">Admin</a>
           </div>
         </footer>
       )}
